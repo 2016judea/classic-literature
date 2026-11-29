@@ -9,6 +9,11 @@ const SEN = require("../site/data/sentiment.json");
 const INF = require("../site/data/influence.json");
 const PR = require("../site/data/prose.json");
 const GR = require("../site/data/graphs.json");
+const { boardTools, callBoardTool, boardInstructions, BOARD_TOOL_NAMES, NEXT_REQUEST } = require("../lib/board.js");
+// The shared Brick & Mortar request board (lib/board.js; bricks/docs/REQUESTS_CONTRACT.md).
+const BOARD = { slug: "classic-literature", product: "Classic Literature",
+  adds: "a novel or writer that is not in the corpus, another measure, another language",
+  breaks: "a wrong number, the wrong book matched, a link that does not open, an error" };
 
 const SITE = "https://classic-literature-bi.vercel.app";
 const VERSION = "0.1.0";
@@ -87,7 +92,7 @@ function link(params) {
 }
 
 function notFound(kind, query, m, extra = {}) {
-  const out = { found: false, query, kind };
+  const out = { found: false, query, kind, next: NEXT_REQUEST };
   if (m.ambiguous) { out.answer = `"${query}" matches more than one ${kind}.`; out.did_you_mean = m.ambiguous; }
   else { out.answer = `No ${kind} matching "${query}".`; out.closest_matches = m.closest; }
   return { ...out, ...extra };
@@ -388,7 +393,7 @@ function saddestHappiest(args) {
   const k = MEASURES[measure].key;
   const pool = SEN.arcs.filter(a => works[a.work].year >= from && works[a.work].year <= to)
     .map(a => ({ ...workTitle(works[a.work]), genre_from_prose: genreName(works[a.work].genre), shape: a.shape, start: a.start, end: a.end, change_end_minus_start: changeOf(a), mean_polarity: a.mean, _v: k(a) }));
-  if (!pool.length) return { found: false, answer: `No scored novel falls between ${args.from_year} and ${args.to_year}. Scored novels run ${SPAN}.` };
+  if (!pool.length) return { found: false, next: NEXT_REQUEST, answer: `No scored novel falls between ${args.from_year} and ${args.to_year}. Scored novels run ${SPAN}.` };
   const asc = onePerBook([...pool].sort((x, y) => x._v - y._v)), clean = l => l.slice(0, lim).map(({ _v, ...r }) => r);
   return {
     found: true, measure, measure_means: MEASURES[measure].label, novels_ranked: asc.length,
@@ -419,7 +424,7 @@ function novelsFromEra(args) {
   const lim = Math.max(1, Math.min(100, args.limit || 40));
   const hits = onePerBook(works.filter(w => (from == null || w.year >= from) && (to == null || w.year <= to) && (gid == null || w.genre === gid)).sort((x, y) => x.year - y.year));
   const yrs = works.map(w => w.year);
-  if (!hits.length) return { found: false, answer: `No novel in this corpus matches. The corpus runs ${Math.min(...yrs)}-${Math.max(...yrs)}.`, genres: G.genres.map(g => g.name) };
+  if (!hits.length) return { found: false, next: NEXT_REQUEST, answer: `No novel in this corpus matches. The corpus runs ${Math.min(...yrs)}-${Math.max(...yrs)}.`, genres: G.genres.map(g => g.name) };
   const byGenre = {}; hits.forEach(w => (byGenre[genreName(w.genre)] = (byGenre[genreName(w.genre)] || 0) + 1));
   return {
     found: true, from_year: from, to_year: to, genre: gname, novels_matching: hits.length,
@@ -493,7 +498,9 @@ const TOOLS = [
 const HANDLERS = { novel_mood_arc: moodArc, writers_who_sound_like: soundsLike, influence_chain: influenceChain, author_influences: authorInfluences, genre_of_book: genreOfBook, genre_history: genreHistory,
   books_like: booksLike, does_book_have_a_happy_ending: bookEndsHappy, saddest_and_happiest_novels: saddestHappiest, novels_by_author: novelsByAuthor, classic_novels_from_era: novelsFromEra, did_author_influence: didInfluence, what_genres_are_there: listGenres };
 
-const INSTRUCTIONS = `Classic Literature answers questions about classic novels and writers from measurements of their full texts: a novel's emotional arc (novel_mood_arc), writers whose prose or ideas sit closest (writers_who_sound_like), documented influence between authors (influence_chain, author_influences), and genres recovered from prose plus when each genre's name caught on (genre_of_book, genre_history). Shortcuts for common questions: books_like, does_book_have_a_happy_ending, saddest_and_happiest_novels, novels_by_author, classic_novels_from_era, did_author_influence, what_genres_are_there. Quote numbers exactly as returned and never estimate one the tools did not return, including for a novel whose arc was not scored. A result with found: false is an answer: say the book or writer is not in this corpus and offer the closest matches; never substitute another. When did_you_mean lists several names, ask which one. Always give the open_on_site link.`;
+const INSTRUCTIONS = `Classic Literature answers questions about classic novels and writers from measurements of their full texts: a novel's emotional arc (novel_mood_arc), writers whose prose or ideas sit closest (writers_who_sound_like), documented influence between authors (influence_chain, author_influences), and genres recovered from prose plus when each genre's name caught on (genre_of_book, genre_history). Shortcuts for common questions: books_like, does_book_have_a_happy_ending, saddest_and_happiest_novels, novels_by_author, classic_novels_from_era, did_author_influence, what_genres_are_there. Quote numbers exactly as returned and never estimate one the tools did not return, including for a novel whose arc was not scored. A result with found: false is an answer: say the book or writer is not in this corpus and offer the closest matches; never substitute another. When did_you_mean lists several names, ask which one. Always give the open_on_site link. ${boardInstructions(BOARD.product)}`;
+
+const ALL_TOOLS = [...TOOLS, ...boardTools(BOARD)];
 
 function callTool(name, args = {}) {
   const h = HANDLERS[name];
@@ -523,13 +530,19 @@ async function handleOne(msg, meta = {}) {
   const ok = result => ({ jsonrpc: "2.0", id, result });
   if (method === "initialize") return ok({ protocolVersion: (params && params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "classic-literature", title: "Classic Literature: arcs, influence, prose, genres", version: VERSION, websiteUrl: SITE }, instructions: INSTRUCTIONS });
   if (method === "ping") return ok({});
-  if (method === "tools/list") return ok({ tools: TOOLS });
+  if (method === "tools/list") return ok({ tools: ALL_TOOLS });
   if (method === "tools/call") {
     const t0 = Date.now(), tool = String((params && params.name) || "");
     let r;
-    try { r = callTool(tool, (params && params.arguments) || {}); }
+    const known = !!HANDLERS[tool] || BOARD_TOOL_NAMES.includes(tool);
+    try {
+      // Request board + catalog: a failure is a plain result with the board link, not isError.
+      r = BOARD_TOOL_NAMES.includes(tool)
+        ? { out: await callBoardTool(tool, (params && params.arguments) || {}, { ...BOARD, token: process.env.MCP_FEEDBACK_TOKEN, caller: meta.caller }) }
+        : callTool(tool, (params && params.arguments) || {});
+    }
     catch (e) { r = { out: { ok: false, error: "Error: " + e.message }, isError: true }; }
-    await logCall(HANDLERS[tool] ? tool : "unknown", !r.isError, Date.now() - t0, meta, HANDLERS[tool] ? null : tool.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60));
+    await logCall(known ? tool : "unknown", !r.isError, Date.now() - t0, meta, known ? null : tool.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60));
     return ok({ ...asContent(r.out), ...(r.isError ? { isError: true } : {}) });
   }
   if (method === "resources/list") return ok({ resources: [] });
@@ -551,19 +564,19 @@ module.exports = async function handler(req, res) {
   res.setHeader("access-control-allow-headers", "content-type, mcp-session-id, mcp-protocol-version, authorization, x-cl-test");
   res.setHeader("access-control-allow-methods", "POST, GET, OPTIONS, DELETE");
   if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
-  if (req.method === "GET") { res.statusCode = 405; res.setHeader("allow", "POST"); res.setHeader("content-type", "application/json"); return res.end(JSON.stringify({ name: "Classic Literature MCP", transport: "streamable-http", url: SITE + "/api/mcp", tools: TOOLS.map(t => t.name), site: SITE })); }
+  if (req.method === "GET") { res.statusCode = 405; res.setHeader("allow", "POST"); res.setHeader("content-type", "application/json"); return res.end(JSON.stringify({ name: "Classic Literature MCP", transport: "streamable-http", url: SITE + "/api/mcp", tools: ALL_TOOLS.map(t => t.name), site: SITE })); }
   if (req.method === "DELETE") { res.statusCode = 204; return res.end(); }
   let body;
   try { body = await readBody(req); } catch (e) { res.statusCode = 400; res.setHeader("content-type", "application/json"); return res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })); }
   const ua = String(req.headers["user-agent"] || "");
-  const meta = { test: !!req.headers["x-cl-test"], ua };
+  const meta = { test: !!req.headers["x-cl-test"], ua, caller: String(req.headers["x-forwarded-for"] || "local").split(",")[0].trim() };
   const batch = Array.isArray(body);
   const out = (await Promise.all((batch ? body : [body]).map(m => handleOne(m, meta)))).filter(Boolean);
   if (!out.length) { res.statusCode = 202; return res.end(); }
   res.setHeader("content-type", "application/json");
   res.end(JSON.stringify(batch ? out : out[0]));
 };
-module.exports.TOOLS = TOOLS;
+module.exports.TOOLS = ALL_TOOLS;
 module.exports.callTool = callTool;
 module.exports.handleOne = handleOne;
 module.exports.match = match;

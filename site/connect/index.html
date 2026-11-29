@@ -58,7 +58,7 @@ if(me){posthog.opt_out_capturing();}else{if(p==="0")posthog.opt_in_capturing();p
 <p class="lede">Add Classic Literature as a connector and Claude can read a novel's emotional arc, find the writers who sound most alike, trace who influenced whom, and say what genre a book's own prose puts it in. Every number comes from the data, not from the model.</p>
 <h2>Server URL</h2>
 <pre>https://classic-literature-bi.vercel.app/api/mcp</pre>
-<p>Streamable HTTP. No account, no key, nothing to sign in to. Thirteen read-only tools.</p>
+<p>Streamable HTTP. No account, no key, nothing to sign in to. Thirteen read-only tools, and five for the public request board.</p>
 <h2>Add it to Claude</h2>
 <p>On claude.ai or the Claude app: <b>Settings → Connectors → Add custom connector</b>. Name it Classic Literature, paste the URL above, and save. Then turn it on in a chat from the tools menu.</p>
 <p>In Claude Code:</p>
@@ -78,6 +78,11 @@ if(me){posthog.opt_out_capturing();}else{if(p==="0")posthog.opt_in_capturing();p
 <li><code>classic_novels_from_era</code>: the novels from a year range or a genre.</li>
 <li><code>did_author_influence</code>: a yes or no on one author influencing another, and the chain if it runs through others.</li>
 <li><code>what_genres_are_there</code>: every genre recovered from the prose and every genre-name clock.</li>
+<li><code>request_a_feature</code>: files what you want added on the public board at <a href="https://brickandmortar.dev/requests">brickandmortar.dev/requests</a>, in your words.</li>
+<li><code>report_a_bug</code>: files something that broke or came out wrong on the same board.</li>
+<li><code>list_feature_requests</code>: what has been asked for, each with its status and votes.</li>
+<li><code>upvote_feature_request</code>: adds one vote to a request already on the board.</li>
+<li><code>other_brick_and_mortar_connectors</code>: the other connectors Brick &amp; Mortar makes and what each answers.</li>
 </ul>
 <h2>Then ask</h2>
 <ul class="prompts">

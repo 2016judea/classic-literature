@@ -42,3 +42,13 @@ pass: it is the cheapest list of missing doors there is.
 | a book outside the corpus | "books like Harry Potter" | 343 pre-1929 novels by design; the tools say so and name the closest |
 | Gothic as a prose genre | "Gothic novels before 1820" | Gothic is tracked as a name in print but the prose doesn't separate it into its own cluster; the tool says so |
 | reading level, length | "how long is War and Peace" | word counts exist for scored novels (`words_scored`) but no door ranks by length yet |
+
+## The request board (2026-11-27)
+
+| theme | user's words | tool | basis |
+|---|---|---|---|
+| can you add X | "can you add …", "I wish it did …", "does it support …" (when it does not) | `request_a_feature`; `list_feature_requests` and `upvote_feature_request` when it is already asked for | inferred (heistclips' board: requests arrive through the connector) |
+| this is broken | "that's wrong", "the link doesn't work", "it errored" | `report_a_bug` | inferred |
+| what else do you make | "do you have one for …", "what other connectors are there" | `other_brick_and_mortar_connectors` | inferred |
+
+A `found: false` or out-of-coverage result names `request_a_feature` in its `next`.

@@ -217,3 +217,21 @@ Testing (493 chars):
 
 > No account or credentials needed. Add the MCP URL as a remote server, then try: 1) "Does Pride and Prejudice have a happy ending?" -> does_book_have_a_happy_ending: ends slightly sadder than it begins (0.15079 at the start, 0.13436 at the end). 2) "Did Plato influence Nietzsche?" -> did_author_influence: yes, a direct documented link, with sources. 3) "What are some novels like Moby-Dick?" -> books_like: genre from its prose (Nautical adventure) and the nearest novels by genre and by arc.
 
+## Request board tools added 2026-11-27
+
+Five more tools, the same five on every Brick & Mortar connector. They read and write the shared public board at
+https://brickandmortar.dev/requests (connector slug `classic-literature`). No model runs on our side.
+
+| tool | title | hints |
+|---|---|---|
+| `request_a_feature` | Request a feature | write, not destructive, open world |
+| `report_a_bug` | Report a bug | write, not destructive, open world |
+| `list_feature_requests` | List feature requests | read only |
+| `upvote_feature_request` | Upvote a feature request | write, not destructive, idempotent |
+| `other_brick_and_mortar_connectors` | Other Brick & Mortar connectors | read only |
+
+A request or bug is filed only when the person asks for it or agrees to it. The title is posted publicly in their
+words; a contact goes to the builder and is not shown. `other_brick_and_mortar_connectors` returns names, what each
+answers and directory links: no prices, plans or checkout links.
+
+The tool list filed with each directory predates these five. The listings are out of date until they are synced.

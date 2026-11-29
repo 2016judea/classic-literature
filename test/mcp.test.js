@@ -20,12 +20,14 @@ test("initialize names the server and carries instructions", async () => {
   assert.match(r.instructions, /found: false/);
 });
 
-test("tools/list: six engines plus seven theme doors, read-only, with schemas", async () => {
+const BOARD_NAMES = ["request_a_feature", "report_a_bug", "list_feature_requests", "upvote_feature_request", "other_brick_and_mortar_connectors"];
+const BOARD_WRITES = BOARD_NAMES.filter(n => !/^list_|^other_/.test(n));
+test("tools/list: six engines plus seven theme doors, read-only, with schemas, then the five request-board tools", async () => {
   const { tools } = await rpc("tools/list", {});
   assert.deepStrictEqual(tools.map(t => t.name), ["novel_mood_arc", "writers_who_sound_like", "influence_chain", "author_influences", "genre_of_book", "genre_history",
-    "books_like", "does_book_have_a_happy_ending", "saddest_and_happiest_novels", "novels_by_author", "classic_novels_from_era", "did_author_influence", "what_genres_are_there"]);
+    "books_like", "does_book_have_a_happy_ending", "saddest_and_happiest_novels", "novels_by_author", "classic_novels_from_era", "did_author_influence", "what_genres_are_there", ...BOARD_NAMES]);
   for (const t of tools) {
-    assert.strictEqual(t.annotations.readOnlyHint, true, t.name);
+    assert.strictEqual(t.annotations.readOnlyHint, !BOARD_WRITES.includes(t.name), t.name);
     assert.strictEqual(t.inputSchema.type, "object", t.name);
     assert.ok(t.description.length > 80, t.name);
   }
@@ -35,7 +37,7 @@ test("annotations: all four hints are explicit booleans, every tool read-only", 
   const { tools } = await rpc("tools/list", {});
   for (const t of tools) {
     for (const h of ["readOnlyHint", "destructiveHint", "openWorldHint", "idempotentHint"]) assert.strictEqual(typeof t.annotations[h], "boolean", `${t.name}.${h}`);
-    assert.strictEqual(t.annotations.readOnlyHint, true, t.name);
+    assert.strictEqual(t.annotations.readOnlyHint, !BOARD_WRITES.includes(t.name), t.name);
     assert.strictEqual(t.annotations.destructiveHint, false, t.name);
     assert.ok(t.annotations.title, t.name);
   }
@@ -171,7 +173,7 @@ test("HTTP: POST answers JSON-RPC, GET is 405 with the URL", async () => {
   });
   const post = await run("POST", { jsonrpc: "2.0", id: 1, method: "tools/list" });
   assert.strictEqual(post.status, 200);
-  assert.strictEqual(post.body.result.tools.length, 13);
+  assert.strictEqual(post.body.result.tools.length, 18);
   const get = await run("GET");
   assert.strictEqual(get.status, 405);
   assert.match(get.body.url, /\/api\/mcp$/);
@@ -205,5 +207,16 @@ test("theme doors wrap the engines and answer in the user's terms", async () => 
   assert.strictEqual((await c("novels_by_author", { author: "Dickens" })).structuredContent.author, "Charles Dickens");
   assert.ok((await c("what_genres_are_there", {})).structuredContent.genres_recovered_from_prose.length >= 8);
   assert.strictEqual((await c("classic_novels_from_era", {})).isError, true);
-  for (const t of mcp.TOOLS) assert.ok(t.title && t.annotations.readOnlyHint === true, t.name);
+  for (const t of mcp.TOOLS) assert.ok(t.title && t.annotations.readOnlyHint === !BOARD_WRITES.includes(t.name), t.name);
+});
+
+test("a miss names request_a_feature as the next step; with no token the request tool answers with the board link", async () => {
+  const miss = (await call("novel_mood_arc", { title: "Zzyzx Qwv" })).out;
+  assert.strictEqual(miss.found, false);
+  assert.strictEqual(miss.next.tool, "request_a_feature");
+  delete process.env.MCP_FEEDBACK_TOKEN;
+  const r = await rpc("tools/call", { name: "request_a_feature", arguments: { title: "Add Proust" } });
+  assert.ok(!r.isError);
+  assert.strictEqual(r.structuredContent.ok, false);
+  assert.strictEqual(r.structuredContent.board, "https://brickandmortar.dev/requests");
 });
