@@ -22,7 +22,8 @@ test("five board tools: title, explicit annotations, descriptions that describe"
     assert.doesNotMatch(t.description, /\$|price|pricing|subscribe|checkout|plan\b|best|free\b/i, t.name);
   }
   assert.deepEqual(tools.filter((t) => t.annotations.readOnlyHint).map((t) => t.name), ["list_feature_requests", "other_brick_and_mortar_connectors"]);
-  assert.match(boardInstructions("X"), /only after they agree/);
+  assert.match(boardInstructions("X"), /once the person wants it filed/);
+  assert.doesNotMatch(boardInstructions("X"), /another Brick & Mortar connector|next field/);
 });
 
 test("request_a_feature posts the title verbatim with the token; report_a_bug files kind bug", async () => {
